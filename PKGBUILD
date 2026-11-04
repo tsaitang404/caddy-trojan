@@ -2,7 +2,7 @@
 # Contributor: Based on AUR caddy-trojan
 
 pkgname=caddy-trojan
-pkgver=2.11.7
+pkgver=2.11.8
 pkgrel=1
 pkgdesc='Fast web server with automatic HTTPS and trojan proxy support'
 arch=('x86_64' 'aarch64')
