@@ -114,7 +114,7 @@ jobs:
           ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
           umask 077
           printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o BatchMode=yes"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes"
           git clone ssh://aur@aur.archlinux.org/caddy-trojan.git aur-publish
           cp aur-repo/PKGBUILD aur-repo/.SRCINFO aur-publish/
           git -C aur-publish add PKGBUILD .SRCINFO
