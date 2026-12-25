@@ -20,7 +20,7 @@ jobs:
       - name: System dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            base-devel git go namcap
+            base-devel git go namcap openssh
           # build 步会 chown -R 给 builder；root 后续 git 操作需豁免 safe.directory，
           # 否则 commit 步报 "fatal: not in a git directory" (exit 128)
           git config --global --add safe.directory '*'
