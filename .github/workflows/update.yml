@@ -78,12 +78,6 @@ jobs:
           echo "Updating PKGBUILD: $old -> $new"
           
           sed -i "s/^pkgver=$old$/pkgver=$new/" PKGBUILD
-          sed -i "s/^pkgrel=.*$/pkgrel=1/" PKGBUILD
-          
-          sed -i "s/^\\tpkgver = $old$/\\tpkgver = $new/" .SRCINFO
-          # pkgrel 归 1 时 .SRCINFO 也要同步，否则 AUR 元数据与 PKGBUILD 不一致
-          sed -i "s/^\\tpkgrel = .*/\\tpkgrel = 1/" .SRCINFO
-          
           echo "updated=true" >> $GITHUB_OUTPUT
 
       - name: Build and test package
@@ -93,7 +87,8 @@ jobs:
           # user 在 System dependencies 步骤已创建；sh -e 下重复 useradd 返回 9 会中止整个步骤
           id -u builder >/dev/null 2>&1 || useradd -m builder
           chown -R builder:builder .
-          su builder -c "makepkg -f --noconfirm" 2>&1 || true
+          su builder -c "makepkg -f --noconfirm"
+          su builder -c "makepkg --printsrcinfo" > .SRCINFO
           namcap PKGBUILD || true
 
       - name: Commit and push to GitHub
@@ -107,21 +102,28 @@ jobs:
           git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:master
 
       - name: Push to AUR
-        if: steps.update.outputs.updated == 'true'
+        if: steps.update.outputs.updated == 'true' || github.event_name == 'workflow_dispatch'
         env:
           AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           if [ -z "$AUR_KEY" ]; then
-            echo "AUR_SSH_PRIVATE_KEY not set, skipping AUR push"
-            exit 0
+            echo "::error::AUR_SSH_PRIVATE_KEY is not configured"
+            exit 1
           fi
-          cd aur-repo
           mkdir -p ~/.ssh
           ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
-          echo "$AUR_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          git remote add aur ssh://aur@aur.archlinux.org/caddy-trojan.git
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/aur" git push aur master
+          umask 077
+          printf '%s\n' "$AUR_KEY" > ~/.ssh/aur
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o BatchMode=yes"
+          git clone ssh://aur@aur.archlinux.org/caddy-trojan.git aur-publish
+          cp aur-repo/PKGBUILD aur-repo/.SRCINFO aur-publish/
+          git -C aur-publish add PKGBUILD .SRCINFO
+          if git -C aur-publish diff --cached --quiet; then
+            echo "AUR already has the generated package files"
+            exit 0
+          fi
+          git -C aur-publish -c user.name=tsaitang404 -c user.email=tsaitang404@users.noreply.github.com commit -m "Update caddy-trojan"
+          git -C aur-publish push origin HEAD:master
 
       - name: Create release
         if: steps.update.outputs.updated == 'true'
